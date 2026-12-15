@@ -1,0 +1,10 @@
+{
+  "hosting": {
+    "site": "operacionalcbzacan",
+    "public": ".",
+    "ignore": ["firebase.json", ".firebaserc", "**/.*", "**/node_modules/**", "firestore-vendas.rules", "README.md"],
+    "headers": [
+      { "source": "**/*.@(html|json)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    ]
+  }
+}

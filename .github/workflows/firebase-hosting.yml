@@ -1,0 +1,18 @@
+# Publica o app no Firebase Hosting (https://operacionalcbzacan.web.app) a cada envio para a main.
+# Precisa do segredo FIREBASE_SERVICE_ACCOUNT no repositório (Settings > Secrets and variables > Actions).
+name: Publicar no Firebase Hosting
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: checklistcb
+          channelId: live
