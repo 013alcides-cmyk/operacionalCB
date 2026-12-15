@@ -56,9 +56,20 @@
 // Cole também DENTRO do mesmo bloco match /databases/{database}/documents { ... }
 // ============================================================
     // Admin vê e lança em todas as lojas; gerente só nas lojas vinculadas a ele. Ninguém apaga pelo app.
+    // Quem lançou fica gravado com o próprio login; o histórico de edições só cresce (ninguém apaga justificativas).
     match /natal_contagem/{id} {
       allow read: if vAdmin() || (vGerente() && vMinha(resource.data.unit));
-      allow create: if vAdmin() || (vGerente() && vMinha(request.resource.data.unit));
-      allow update: if vAdmin() || (vGerente() && vMinha(resource.data.unit) && request.resource.data.unit == resource.data.unit);
+      allow create: if (vAdmin() || (vGerente() && vMinha(request.resource.data.unit)))
+        && request.resource.data.criadoPor == request.auth.uid
+        && request.resource.data.hist.size() == 0;
+      allow update: if (vAdmin() || (vGerente() && vMinha(resource.data.unit)))
+        && request.resource.data.unit == resource.data.unit
+        && request.resource.data.s == resource.data.s
+        && request.resource.data.criadoPor == resource.data.criadoPor
+        && request.resource.data.criadoEm == resource.data.criadoEm
+        && request.resource.data.hist.size() == resource.data.hist.size() + 1
+        && request.resource.data.hist[0:resource.data.hist.size()] == resource.data.hist
+        && request.resource.data.hist[resource.data.hist.size()].por == request.auth.uid
+        && request.resource.data.hist[resource.data.hist.size()].just.size() > 0;
       allow delete: if false;
     }
