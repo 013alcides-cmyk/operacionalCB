@@ -420,8 +420,12 @@
     if (CAN) window.__CVSAVEFRASES = (items) => db.doc("comport/frases").set(toApp({ items, updatedAt: new Date().toISOString(), updatedBy: AU.uid || null }));
     // Natal: grade importada da planilha de controle + vendas da temporada (resumo por loja/dia/código, só dos produtos da grade)
     window.__NATAL = {};
-    try { const [ng, nv] = await Promise.all([db.doc("comport/natal_grade").get(), db.doc("comport/natal_vendas").get()]); if (ng.exists) window.__NATAL.grade = ng.data(); if (nv.exists) window.__NATAL.vendas = nv.data(); } catch (e) { }
-    if (!window.__NATAL.grade) { try { const r = await fetch("natal_grade_2026.json", { cache: "no-store" }); if (r.ok) { window.__NATAL.grade = await r.json(); window.__NATAL.seed = true; } } catch (e) { } }
+    let ngFs = null;
+    try { const [ng, nv] = await Promise.all([db.doc("comport/natal_grade").get(), db.doc("comport/natal_vendas").get()]); if (ng.exists) ngFs = ng.data(); if (nv.exists) window.__NATAL.vendas = nv.data(); } catch (e) { }
+    try { const r = await fetch("natal_grade_2026.json", { cache: "no-store" }); if (r.ok) window.__NATAL.grade = await r.json(); } catch (e) { }
+    if (!window.__NATAL.grade) window.__NATAL.grade = ngFs;
+    window.__NATAL.seed = !!(window.__NATAL.grade && (!ngFs || ngFs.ver !== window.__NATAL.grade.ver));
+    if (window.__NATAL.vendas && window.__NATAL.grade && window.__NATAL.vendas.gradeVer !== window.__NATAL.grade.ver) window.__NATAL.stale = true;
     if (CAN) {
       window.__NATALSAVE = async (G) => { G.updatedAt = new Date().toISOString(); G.updatedBy = AU.uid || null; await db.doc("comport/natal_grade").set(toApp(G)); window.__NATAL.grade = JSON.parse(JSON.stringify(G)); };
       window.__NATALREBUILD = async (say) => { const G = window.__NATAL.grade; if (!G) return; const codes = new Set(Object.values(G.items).map(x => x.c).filter(Boolean)), v = {};
@@ -430,10 +434,10 @@
         for (const ym of yms) { say(`Somando as vendas de ${MES3[+ym.slice(5, 7) - 1]}/${ym.slice(0, 4)}…`);
           const q = await db.collection("comport_dias").where("date", ">=", ym + "-01").where("date", "<=", ym + "-31").get();
           for (const d of q.docs) { const x = d.data(); for (const k of ["p", "i"]) if (typeof x[k] === "string") x[k] = JSON.parse(x[k]); (v[x.s] || (v[x.s] = {}))[x.date] = natalDay(x, codes); } }
-        const doc = { v, updatedAt: new Date().toISOString() }; await db.doc("comport/natal_vendas").set(toApp(doc)); window.__NATAL.vendas = doc;
+        const doc = { v, gradeVer: G.ver || "", updatedAt: new Date().toISOString() }; await db.doc("comport/natal_vendas").set(toApp(doc)); window.__NATAL.vendas = doc;
         say(`Pronto: vendas de ${yms.length} ${yms.length === 1 ? "mês" : "meses"} cruzadas com a grade.`); };
       // primeira vez: grava a grade da planilha e soma as vendas da temporada direto dos relatórios já importados
-      if (window.__NATAL.grade && (window.__NATAL.seed || !window.__NATAL.vendas)) {
+      if (window.__NATAL.grade && (window.__NATAL.seed || window.__NATAL.stale || !window.__NATAL.vendas)) {
         const G0 = window.__NATAL.grade;
         setTimeout(async () => { try { if (window.__NATAL.seed) { await window.__NATALSAVE(G0); window.__NATAL.seed = false; }
           await window.__NATALREBUILD((t) => { const e = document.getElementById("nt-msg"); if (e) e.textContent = t; }); if (window.__NTREFRESH) window.__NTREFRESH(); } catch (e) { } }, 300);
@@ -2279,53 +2283,52 @@ function natalImportCard(N) {
     ${G ? `<span class="flex gap-2 ml-auto"><button class="h-9 px-3 rounded-xl border border-stone-200 bg-white text-xs font-bold text-stone-700" data-nt="rebuild">Recalcular vendas</button></span>` : ""}
     <input id="nt-file" type="file" accept=".xlsx,.xls" class="hidden"><p id="nt-msg" class="w-full text-xs font-semibold text-cb-bordo"></p></div>`;
 }
+// Natal · giro simples: grade total de cada loja (aba GIRO da planilha) × vendas da temporada pelos códigos, com filtros
 function viewNatal(ts) {
-  const ids = itemsWhere(p => nkey(p[4]).startsWith("NATAL"));
-  const gname = (D.prods.find(p => nkey(p[4]).startsWith("NATAL")) || [])[4] || "Natal 2026";
-  const monthCard = ids.size ? unitsCard(ts, ids, { title: `${gname}: vendas do mês selecionado`, sub: "Venda em unidades dos produtos do grupo, por loja e por dia (filtros da tela)", empty: "", daily: true, color: "#1baf7a" }) : "";
   const N = window.__NATAL, X = natalData();
-  if (!X) return card("Giro de Natal", "Grade de cada loja × vendas da temporada, na linha do tempo da planilha de controle",
-    `<p class="text-sm text-cb-muted">${!window.__CVAPP ? "Disponível no app." : "Não foi possível carregar a grade de Natal. Recarregue a página."}</p>${natalImportCard(N)}`, "mb-4") + monthCard;
-  const { G, B, items, sold, last, lastBi, used } = X;
-  const sts = X.stores.filter(s => !S.st.size || S.st.has(s));
-  const BI = B.map((b, i) => i).filter(i => used[i]);
-  const gOf = (it, s) => +((it.g || {})[s] || 0), vOf = (it, s, upto = B.length - 1) => { const a = (sold[it.k] || {})[s]; if (!a) return 0; let t = 0; for (let i = 0; i <= upto; i++) t += a[i]; return t; };
-  const bOf = (it, s, i) => ((sold[it.k] || {})[s] || [])[i] || 0;
+  if (!X) return card("Giro de Natal", "", `<p class="text-sm text-cb-muted">${!window.__CVAPP ? "Disponível no app." : "Não foi possível carregar a grade de Natal. Recarregue a página."}</p>`, "mb-4");
+  const { items, last } = X, ORD = [1, 4, 2, 5, 3, 0];
+  const sts = X.stores.filter(s => !S.st.size || S.st.has(s)).sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
+  const gOf = (it, s) => +((it.g || {})[s] || 0);
+  const vOf = (it, s) => { const a = (X.sold[it.k] || {})[s]; return a ? a.reduce((x, y) => x + y, 0) : 0; };
+  const cat = S.ntCat || "", fam = S.ntFam || "", ord = S.ntOrd || "planilha", zero = !!S.ntZero;
+  const fams = [...new Set(items.filter(it => !cat || it.cat === cat).map(it => it.f))];
+  let rows = items.filter(it => (!cat || it.cat === cat) && (!fam || it.f === fam));
+  const tg = (it) => sts.reduce((a, s) => a + gOf(it, s), 0), tv = (it) => sts.reduce((a, s) => a + vOf(it, s), 0);
+  if (zero) rows = rows.filter(it => tg(it) > 0);
+  const gr = (it) => tg(it) ? tv(it) / tg(it) : -1;
+  if (ord === "giro_desc") rows.sort((a, b) => gr(b) - gr(a)); else if (ord === "giro_asc") rows.sort((a, b) => gr(a) - gr(b)); else if (ord === "vendas") rows.sort((a, b) => tv(b) - tv(a));
+  const flat = ord !== "planilha";
   // totais
-  let GT = 0, VT = 0, RS = 0; const st = {};
-  for (const s of sts) { let g = 0, v = 0; for (const it of items) { g += gOf(it, s); v += vOf(it, s); RS += Math.max(0, gOf(it, s) - vOf(it, s)) * (it.p || 0); } st[s] = { g, v }; GT += g; VT += v; }
+  const T = {}; let GT = 0, VT = 0;
+  for (const s of sts) { T[s] = { g: 0, v: 0 }; for (const it of rows) { T[s].g += gOf(it, s); T[s].v += vOf(it, s); } GT += T[s].g; VT += T[s].v; }
+  const p1 = (x) => nf(x * 100, 1) + "%";
+  const cell = (g, v, strong) => `<td>${nf(g)}</td><td>${nf(v)}</td><td class="pl-sep ${strong ? "font-extrabold" : "font-bold"} ${g && !v ? "text-rose-700" : ""}" style="${g ? `background:rgba(27,175,122,${(Math.min(1, v / g / 0.8) * 0.5).toFixed(2)})` : ""}">${g ? p1(v / g) : v ? "s/ grade" : "—"}</td>`;
+  const fx = (l, w, cls = "") => `class="pl-fix ${cls}" style="left:${l}px;min-width:${w}px;max-width:${w}px"`;
+  const left = (a, b, cls = "", tag = "td") => `<${tag} ${fx(0, 74, cls)}>${a}</${tag}><${tag} ${fx(74, 260, cls + " pl-sep")}>${b}</${tag}>`;
+  const multi = sts.length > 1;
+  let body = "", lastF = null;
+  for (const it of rows) {
+    if (!flat && it.f !== lastF) { lastF = it.f; body += `<tr class="${it.cat === "Bazar" ? "pl-fb" : "pl-fp"}">${left("", esc(it.f), "text-center font-extrabold")}<td colspan="${(sts.length + (multi ? 1 : 0)) * 3}"></td></tr>`; }
+    body += `<tr data-q="${esc((it.n + " " + (it.c || "")).toLowerCase())}">${left(esc(it.c || "—"), `<span class="block truncate"${tip(it.n)}>${esc(it.n)}</span>${flat ? `<span class="block text-[10px] text-cb-muted truncate">${esc(it.f)} · ${it.cat}</span>` : ""}`)}${sts.map(s => cell(gOf(it, s), vOf(it, s))).join("")}${multi ? cell(tg(it), tv(it), true) : ""}</tr>`;
+  }
+  body += `<tr class="pl-tot">${left("", "TOTAL" + (cat || fam ? " (filtro)" : ""), "font-extrabold")}${sts.map(s => cell(T[s].g, T[s].v, true)).join("")}${multi ? cell(GT, VT, true) : ""}</tr>`;
+  const LBL = { 0: "ARICANDUVA", 1: "CENTER VALE", 2: "ORIENTE", 3: "MOGI", 4: "VALE SUL", 5: "COLINAS" };
+  const head = `<tr>${left("", "", "pl-h0", "th")}${sts.map(s => `<th colspan="3" class="pl-st pl-sep"><span class="pl-stn">${LBL[s] || SHORT[s].toUpperCase()}</span></th>`).join("")}${multi ? `<th colspan="3" class="pl-st"><span class="pl-stn">TOTAL</span></th>` : ""}</tr>
+    <tr class="pl-h2">${left("Código", "Produto", "", "th")}${sts.concat(multi ? ["T"] : []).map(() => `<th>Grade</th><th>Vendas</th><th class="pl-sep">Giro</th>`).join("")}</tr>`;
+  const selC = "h-9 pl-3 pr-8 rounded-xl border border-stone-200 bg-white text-sm font-bold";
+  const filters = `<div class="flex flex-wrap items-end gap-2 mb-3">
+    <div class="flex gap-1 p-1 rounded-xl bg-stone-100">${[["", "Todas"], ["Panettones", "Panettones"], ["Bazar", "Bazar"]].map(([k, l]) => `<button class="h-8 px-3 rounded-lg text-xs font-bold ${cat === k ? "bg-white text-cb-bordo shadow-sm" : "text-stone-500"}" data-nt="cat:${k}">${l}</button>`).join("")}</div>
+    <label class="flex flex-col gap-0.5 text-[11px] font-bold text-cb-muted">Família<select class="${selC}" data-ntsel="fam"><option value="">Todas</option>${fams.map(f => `<option ${f === fam ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></label>
+    <label class="flex flex-col gap-0.5 text-[11px] font-bold text-cb-muted">Ordenar<select class="${selC}" data-ntsel="ord">${[["planilha", "Como na planilha"], ["giro_desc", "Maior giro"], ["giro_asc", "Menor giro"], ["vendas", "Mais vendidos"]].map(([k, l]) => `<option value="${k}" ${k === ord ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label class="flex flex-col gap-0.5 text-[11px] font-bold text-cb-muted grow min-w-[160px] max-w-xs">Buscar produto ou código<input type="search" id="nt-q" class="h-9 px-3 rounded-xl border border-stone-200 bg-white text-sm" placeholder="Ex.: chocottone, 60003044" value="${esc(S.ntQ || "")}"></label>
+    <label class="flex items-center gap-1.5 h-9 text-xs font-bold text-stone-600"><input type="checkbox" data-nt="zero" ${zero ? "checked" : ""} class="accent-[#4A0E17]"> Só com grade</label></div>`;
   const lastTxt = last ? `${last.slice(8, 10)}/${last.slice(5, 7)}` : "—";
-  const parados = items.filter(it => sts.reduce((a, s) => a + gOf(it, s), 0) > 0 && sts.reduce((a, s) => a + vOf(it, s), 0) === 0);
-  let h = `<div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">${kpiCard("Grade", `${nf(GT)} un.`, `${sts.length} loja${sts.length > 1 ? "s" : ""} · ${items.filter(it => sts.some(s => gOf(it, s) > 0)).length} produtos`)}${kpiCard("Vendido", `${nf(VT)} un.`, `até ${lastTxt}`)}${kpiCard("Giro", pct(GT ? VT / GT : 0, 1), "vendido ÷ grade")}${kpiCard("Saldo em loja", `${nf(GT - VT)} un.`, `${brl(RS)} a preço de venda`)}${kpiCard("Sem nenhuma venda", nf(parados.length), parados.length ? "produtos com grade e 0 vendido" : "todos já venderam")}</div>`;
-  // giro por loja + gráfico acumulado
-  const cum = (s) => { let g = st[s].g, run = 0; return BI.map(i => { run += items.reduce((a, it) => a + bOf(it, s, i), 0); return i <= lastBi && g ? run / g : null; }); };
-  const totCum = (() => { let run = 0; return BI.map(i => { run += sts.reduce((a, s) => a + items.reduce((b, it) => b + bOf(it, s, i), 0), 0); return i <= lastBi && GT ? run / GT : null; }); })();
-  const series = sts.filter(s => st[s].g).map(s => ({ c: SCOLOR[s], v: cum(s) })).concat(sts.length > 1 ? [{ c: "#1C1917", v: totCum, w: 2.5, dash: true }] : []);
-  const tabSt = SCOPE ? X.stores : sts;
-  for (const s of tabSt) if (!st[s]) { let g = 0, v = 0; for (const it of items) { g += gOf(it, s); v += vOf(it, s); } st[s] = { g, v }; }
-  const rank = tabSt.slice().sort((a, b) => (st[b].g ? st[b].v / st[b].g : -1) - (st[a].g ? st[a].v / st[a].g : -1));
-  let b = `<div class="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-5 split"><div class="overflow-x-auto -mx-4 md:mx-0"><table class="t"><thead><tr><th>Loja</th><th>Grade</th><th>Vendido</th><th>Giro</th><th>Saldo</th></tr></thead><tbody>${rank.map(s => `<tr><td>${storeTag(s)}${isOwn(s) ? "" : ` <span class="text-[10px] text-cb-muted">ref.</span>`}</td><td>${nf(st[s].g)}</td><td>${nf(st[s].v)}</td>${ntGiroCell(st[s].g, st[s].v)}<td>${nf(st[s].g - st[s].v)}</td></tr>`).join("")}${sts.length > 1 ? `<tr class="${NT_FAMC}"><td>Total</td><td>${nf(GT)}</td><td>${nf(VT)}</td>${ntGiroCell(GT, VT)}<td>${nf(GT - VT)}</td></tr>` : ""}</tbody></table></div>
-    <div><p class="text-sm font-extrabold mb-1">Giro acumulado na linha do tempo</p>${ntLines(series, BI.map(i => B[i].l))}${legend(sts.filter(s => st[s].g).map(s => [SCOLOR[s], SHORT[s], 1]).concat(sts.length > 1 ? [["#1C1917", "Total", 1]] : []))}</div></div>`;
-  h += card("Giro por loja", `Grade da planilha (aba GIRO) × vendas do relatório analítico, com vendas até ${lastTxt}`, b, "mb-4");
-  // linha do tempo por loja
-  const tl = S.ntTl || "u";
-  const tlBtns = `<div class="flex gap-1 p-1 rounded-xl bg-stone-100 w-max mb-3">${[["u", "Unidades vendidas"], ["g", "Giro acumulado"]].map(([k, l]) => `<button class="h-8 px-3 rounded-lg text-xs font-bold ${tl === k ? "bg-white text-cb-bordo shadow-sm" : "text-stone-500"}" data-nt="tl:${k}">${l}</button>`).join("")}</div>`;
-  const hdr = BI.map(i => `<th class="${i > lastBi ? "text-stone-300" : ""} ${B[i].day ? "!px-1.5" : ""}">${B[i].l}</th>`).join("");
-  const rowTl = (label, g, arr, cls = "") => { let run = 0; return `<tr class="${cls}"><td class="sticky left-0 bg-white ${cls}">${label}</td>${BI.map(i => { run += arr[i]; if (i > lastBi) return `<td class="text-stone-300 ${B[i].day ? "!px-1.5" : ""}">·</td>`;
-      return `<td class="${B[i].day ? "!px-1.5" : ""}">${tl === "u" ? (arr[i] ? nf(arr[i]) : `<span class="text-stone-300">0</span>`) : g ? pct(run / g) : "—"}</td>`; }).join("")}<td><b>${nf(arr.reduce((a, x) => a + x, 0))}</b></td><td>${nf(g - arr.reduce((a, x) => a + x, 0))}</td></tr>`; };
-  const stArr = (s) => B.map((_, i) => items.reduce((a, it) => a + bOf(it, s, i), 0));
-  b = tlBtns + `<div class="overflow-x-auto -mx-4 md:mx-0"><table class="t"><thead><tr><th class="sticky left-0 bg-white">Loja</th>${hdr}<th>Total</th><th>Saldo</th></tr></thead><tbody>${sts.map(s => rowTl(storeTag(s), st[s].g, stArr(s))).join("")}${sts.length > 1 ? rowTl("Total", GT, B.map((_, i) => sts.reduce((a, s) => a + stArr(s)[i], 0)), NT_FAMC) : ""}</tbody></table></div>
-    <p class="text-[11px] text-cb-muted mt-2">Períodos da planilha de controle. Em cinza, períodos ainda sem relatório importado.</p>`;
-  h += card("Linha do tempo", "Quanto cada loja vendeu em cada período da temporada", b, "mb-4");
-  // por produto, no layout da planilha de controle (abas GIRO e Vendas Natal26)
-  const pv = S.ntPv || "giro", shSt = SCOPE ? X.stores.filter(s => !S.st.size || S.st.has(s) || !isOwn(s)) : sts;
-  const pvBtns = `<div class="flex flex-wrap items-center gap-2 mb-3"><div class="flex gap-1 p-1 rounded-xl bg-stone-100 w-max">${[["giro", "Giro (aba GIRO)"], ["periodo", "Vendas por período (aba Vendas Natal26)"]].map(([k, l]) => `<button class="h-8 px-3 rounded-lg text-xs font-bold ${pv === k ? "bg-white text-cb-bordo shadow-sm" : "text-stone-500"}" data-nt="pv:${k}">${l}</button>`).join("")}</div>
-    <label class="flex items-center gap-1.5 text-xs font-bold text-stone-600 ml-auto"><input type="checkbox" data-nt="zero" ${S.ntZero ? "checked" : ""} class="accent-[#4A0E17]"> Ocultar produtos sem grade</label></div>`;
-  b = pvBtns + natalSheet(X, shSt, pv, { gOf, vOf, bOf, BI }) + `<p class="text-[11px] text-cb-muted mt-2">Mesma organização da planilha Controle Natal. Role para os lados para ver as outras lojas; código e produto ficam fixos. ${pv === "giro" ? "% = vendido ÷ grade." : "Períodos em branco ainda não aconteceram ou não têm relatório importado."}</p>`;
-  b += natalImportCard(N);
-  h += card("Planilha de controle", "Grade, vendas e giro de cada produto por loja, no mesmo layout da planilha", b, "mb-4");
-  return h + monthCard;
+  const kpis = `<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">${kpiCard("Grade", `${nf(GT)} un.`, `${rows.length} produtos · ${sts.length} loja${sts.length > 1 ? "s" : ""}`)}${kpiCard("Vendido", `${nf(VT)} un.`, `vendas até ${lastTxt}`)}${kpiCard("Giro", GT ? p1(VT / GT) : "—", "vendido ÷ grade")}${kpiCard("Saldo", `${nf(GT - VT)} un.`, "grade − vendido")}</div>`;
+  const adm = window.__CAN && window.__NATALREBUILD ? `<div class="flex flex-wrap items-center gap-2 mt-3 text-xs text-cb-muted"><span>Grade: aba GIRO da planilha Controle Natal 2026. Vendas: relatórios importados no app, pelos códigos dos produtos.</span><button class="ml-auto h-8 px-3 rounded-lg border border-stone-200 bg-white font-bold text-stone-700" data-nt="rebuild">Recalcular vendas</button><p id="nt-msg" class="w-full font-semibold text-cb-bordo"></p></div>` : `<p class="mt-3 text-xs text-cb-muted">Grade: aba GIRO da planilha Controle Natal 2026. Vendas: relatórios importados no app.</p>`;
+  return kpis + card("Giro de Natal por loja", `Grade total de cada loja × unidades vendidas na temporada (até ${lastTxt}). Use os filtros de loja no topo.`, filters + `<div class="pl-wrap -mx-4 md:mx-0"><table class="pl" id="nt-tab"><thead>${head}</thead><tbody>${body}</tbody></table></div>` + adm, "mb-4");
 }
+function ntApplyQ() { const q = (S.ntQ || "").trim().toLowerCase(); document.querySelectorAll("#nt-tab tbody tr[data-q]").forEach(tr => { tr.style.display = !q || tr.dataset.q.includes(q) ? "" : "none"; }); }
 // tabela no estilo da planilha: faixas por família (panettones em laranja, bazar em verde), colunas fixas à esquerda e um bloco por loja
 function natalSheet(X, sts, mode, F) {
   const { B, items, lastBi } = X, { gOf, vOf, bOf, BI } = F, ORD = [1, 4, 2, 5, 3, 0]; // mesma ordem da planilha
@@ -2484,7 +2487,9 @@ async function ncAction(a) {
 
 // ações da aba (admin importa a grade; todos alternam as visões)
 window.__NTREFRESH = () => { if (S.tab === "natal") rerender(); };
+setInterval(() => { if (S.tab === "natal" && S.ntQ && document.getElementById("nt-tab")) ntApplyQ(); }, 400);
 async function natalAction(a, el) {
+  if (a.startsWith("cat:")) { S.ntCat = a.slice(4); S.ntFam = ""; rerender(); return; }
   if (a.startsWith("tl:")) { S.ntTl = a.slice(3); rerender(); return; }
   if (a.startsWith("pv:")) { S.ntPv = a.slice(3); rerender(); return; }
   if (a === "zero") { S.ntZero = el.checked; rerender(); return; }
@@ -2648,7 +2653,8 @@ document.addEventListener("keydown", (e) => { if (e.target.id === "ed-name" && e
 document.addEventListener("toggle", (e) => { const d = e.target; if (d && d.dataset && d.dataset.det) { S.det = S.det || {}; S.det[d.dataset.det] = d.open; } }, true);
 document.addEventListener("input", (e) => { if (e.target.id === "eq-q") { S.eq.q = e.target.value; eqSearch(); return; } });
 function eqSearch() { const q = ((S.eq && S.eq.q) || "").trim().toLowerCase(); for (const tr of document.querySelectorAll('table[data-table="eq"] tbody tr')) tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? "" : "none"; }
-document.addEventListener("input", (e) => { if (e.target.classList && e.target.classList.contains("nc-in")) ncLiveTotals(); });
+document.addEventListener("input", (e) => { if (e.target.classList && e.target.classList.contains("nc-in")) ncLiveTotals(); if (e.target.id === "nt-q") { S.ntQ = e.target.value; ntApplyQ(); } });
+document.addEventListener("change", (e) => { const k = e.target.dataset && e.target.dataset.ntsel; if (!k) return; if (k === "fam") S.ntFam = e.target.value; if (k === "ord") S.ntOrd = e.target.value; rerender(); });
 document.addEventListener("input", (e) => { if (e.target.id !== "cfg-q") return; S.cfgq = e.target.value; applySearch(); });
 document.addEventListener("change", (e) => {
   if (e.target.dataset && e.target.dataset.tipo) { cfInit(); const { c, g, s } = e.target.dataset; const G = CF.tree[c] && CF.tree[c][g]; if (G) { if (s) G.subs[s] = e.target.value; else G.tipo = e.target.value; touch(); rerender(); } return; }
