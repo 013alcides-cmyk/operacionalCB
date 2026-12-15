@@ -1,0 +1,328 @@
+{
+ "temporada": "Natal 2026",
+ "fonte": "Planilha Controle Natal 2026 (abas Vendas Natal26 e Entregas 26)",
+ "ambientes": [
+  [
+   "fl",
+   "Frente de loja"
+  ],
+  [
+   "el",
+   "Estoque loja"
+  ],
+  [
+   "er",
+   "Estoque remoto"
+  ],
+  [
+   "hp",
+   "Estoque Hyde Park"
+  ]
+ ],
+ "items": [
+  {
+   "c": "60003044",
+   "n": "Panettone clássico 450g",
+   "f": "CLÁSSICOS 450 g",
+   "cx": 6,
+   "o": 1,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003045",
+   "n": "Chocottone clássico 450g",
+   "f": "CLÁSSICOS 450 g",
+   "cx": 6,
+   "o": 2,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003076",
+   "n": "Panettone zero açúcar 450g",
+   "f": "ZERO 450 g",
+   "cx": 6,
+   "o": 3,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003077",
+   "n": "Chocottone zero açúcar 450g",
+   "f": "ZERO 450 g",
+   "cx": 6,
+   "o": 4,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003037",
+   "n": "Panettone limão siciliano 450g",
+   "f": "ESPECIAIS",
+   "cx": 6,
+   "o": 5,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003109",
+   "n": "Panettone damasco uva e mel 450g",
+   "f": "ESPECIAIS",
+   "cx": 6,
+   "o": 6,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003918",
+   "n": "Chocottone frutas do bosque 450g",
+   "f": "ESPECIAIS",
+   "cx": 6,
+   "o": 7,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003920",
+   "n": "Chocottone três chocolates 450g",
+   "f": "ESPECIAIS",
+   "cx": 6,
+   "o": 8,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003919",
+   "n": "Chocottone figo com pedaços de choco. 450g",
+   "f": "ESPECIAIS",
+   "cx": 6,
+   "o": 9,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003927",
+   "n": "Pandoro esperienza 625g",
+   "f": "ESPECIAIS",
+   "cx": 6,
+   "o": 10,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003921",
+   "n": "Chocottone avela 450g",
+   "f": "RECHEADOS",
+   "cx": 6,
+   "o": 11,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003902",
+   "n": "Chocottone caramelo macchiato 600g",
+   "f": "RECHEADOS",
+   "cx": 4,
+   "o": 12,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003901",
+   "n": "Chocottone creme de limão siciliano 600g",
+   "f": "RECHEADOS",
+   "cx": 4,
+   "o": 13,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60001596",
+   "n": "Chocottone clássico 750g",
+   "f": "CLASSICOS 750 g",
+   "cx": 6,
+   "o": 14,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003907",
+   "n": "Chocottone frutas do bosque 750g",
+   "f": "CLASSICOS 750 g",
+   "cx": 6,
+   "o": 15,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003908",
+   "n": "Panettone damasco e mel de laranjeira 750g",
+   "f": "CLASSICOS 750 g",
+   "cx": 6,
+   "o": 16,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003895",
+   "n": "Panettone supremo 1,100kg",
+   "f": "LATAS / ESPECIAIS",
+   "cx": 4,
+   "o": 17,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003896",
+   "n": "Chocottone três chocolates 1,020kg",
+   "f": "LATAS / ESPECIAIS",
+   "cx": 4,
+   "o": 18,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003970",
+   "n": "Chocottone italiano pera 750g",
+   "f": "ITALIANOS",
+   "cx": 6,
+   "o": 19,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60003971",
+   "n": "Chocottone italiano amarena 750g",
+   "f": "ITALIANOS",
+   "cx": 6,
+   "o": 20,
+   "cat": "Panettones"
+  },
+  {
+   "c": "60001025",
+   "n": "Mini panettone natal 100g",
+   "f": "MINIS",
+   "cx": 24,
+   "o": 21,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60001023",
+   "n": "Mini chocottone natal 100g",
+   "f": "MINIS",
+   "cx": 24,
+   "o": 22,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003874",
+   "n": "Biscotti arvore de natal 100g",
+   "f": "PRESENTES",
+   "cx": 8,
+   "o": 23,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003876",
+   "n": "Biscoito gingerbread 60g",
+   "f": "PRESENTES",
+   "cx": 7,
+   "o": 24,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003981",
+   "n": "Chocolates de natal 95g",
+   "f": "PRESENTES",
+   "cx": 15,
+   "o": 25,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003986",
+   "n": "Chocottone bites natal 140g",
+   "f": "BITES",
+   "cx": 9,
+   "o": 26,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003974",
+   "n": "Chocottone bites com creme de gianduia branco 140g",
+   "f": "BITES",
+   "cx": 9,
+   "o": 27,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003985",
+   "n": "Chocottone bites com creme de maracujá 140g",
+   "f": "BITES",
+   "cx": 9,
+   "o": 28,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003878",
+   "n": "Cantucci amêndoas 60g",
+   "f": "BISCOTTIS",
+   "cx": 12,
+   "o": 29,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003954",
+   "n": "Biscotti dueto recheado de chocolate 80g",
+   "f": "BISCOTTIS",
+   "cx": 10,
+   "o": 30,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003955",
+   "n": "Biscotti dueto recheado de limão siciliano 80g",
+   "f": "BISCOTTIS",
+   "cx": 10,
+   "o": 31,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003952",
+   "n": "Scorzette laranja com chocolate 100g",
+   "f": "ESPECIAIS COM CHOCOLATE",
+   "cx": 11,
+   "o": 32,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003945",
+   "n": "Perlina de choco. c/ figo, macadâmia, damasco 80g",
+   "f": "ESPECIAIS COM CHOCOLATE",
+   "cx": 20,
+   "o": 33,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003946",
+   "n": "Perlina de choco. c/ tâmara, castanha, cranberry 80g",
+   "f": "ESPECIAIS COM CHOCOLATE",
+   "cx": 20,
+   "o": 34,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003947",
+   "n": "Perlina de choco. c/ damasco, amêndoa, laranja 80g",
+   "f": "ESPECIAIS COM CHOCOLATE",
+   "cx": 20,
+   "o": 35,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003977",
+   "n": "Urso de Chocolate",
+   "f": "ESPECIAIS COM CHOCOLATE",
+   "cx": 4,
+   "o": 36,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003956",
+   "n": "Selezionatti biscotti dueto recheado 200g",
+   "f": "SELEÇÃO",
+   "cx": 6,
+   "o": 37,
+   "cat": "Bazar"
+  },
+  {
+   "c": "60003948",
+   "n": "Selezionatti perlina de chocolate 150g",
+   "f": "SELEÇÃO",
+   "cx": 6,
+   "o": 38,
+   "cat": "Bazar"
+  }
+ ]
+}
